@@ -1,77 +1,119 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
+import axios from 'axios';
 import WalletDialog from '../../components/WalletDialog';
-import { connectLuteWallet, connectPeraWallet } from '../../utils/walletService';
 import DotGrid from '../../components/DotGrid';
+import { connectLuteWallet, connectPeraWallet } from '../../utils/walletService';
+import { toast } from "sonner";
+
+const BACKEND = "http://localhost:3000"; // change this
 
 const Index = () => {
-    const [isDialogOpen, setIsDialogOpen] = useState(false);
-    const [isConnecting, setIsConnecting] = useState(false);
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const navigate = useNavigate();
 
+    const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [authStep, setAuthStep] = useState<'wallet' | 'login' | 'signup' | null>(null);
+    const [walletAddress, setWalletAddress] = useState<string>("");
+
+    const [password, setPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+
+    const [isConnecting, setIsConnecting] = useState(false);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+    // ✅ Check token on load
+    useEffect(() => {
+        const token = localStorage.getItem("token");
+        if (token) {
+            navigate("/dashboard");
+        }
+    }, []);
+
     const openWalletConnect = () => {
+        setAuthStep('wallet');
         setIsDialogOpen(true);
         setErrorMessage(null);
+        setPassword("");
+        setConfirmPassword("");
     };
 
-    const handleWalletSelect = async (wallet: 'lute' | 'exodus' | 'pera') => {
-        if (wallet === 'lute') {
-            try {
-                setIsConnecting(true);
-                setErrorMessage(null);
+    // ✅ WALLET SELECT
+    const handleWalletSelect = async (wallet: 'lute' | 'pera' | 'exodus') => {
+        try {
+            setIsConnecting(true);
+            setErrorMessage(null);
 
-                const address = await connectLuteWallet();
-                console.log('Connected to Lute Wallet:', address);
+            let address = "";
 
-                setIsDialogOpen(false);
-                navigate('/dashboard');
-            } catch (error: any) {
-                console.error('Lute connection error:', error);
-
-                if (error.message?.includes('User cancelled')) {
-                    setErrorMessage('Connection cancelled by user');
-                } else if (error.message?.includes('Lute')) {
-                    setErrorMessage('Please install Lute wallet extension to continue');
-                } else {
-                    setErrorMessage(error.message || 'Failed to connect to Lute Wallet');
-                }
-            } finally {
-                setIsConnecting(false);
+            if (wallet === 'lute') {
+                address = await connectLuteWallet();
+                toast("Lute wallet connected!");
             }
-        } else if (wallet === 'pera') {
-            try {
-                setIsConnecting(true);
-                setErrorMessage(null);
-
-                const address = await connectPeraWallet();
-                console.log('Connected to Pera Wallet:', address);
-
-                setIsDialogOpen(false);
-                navigate('/dashboard');
-            } catch (error: any) {
-                console.error('Pera connection error:', error);
-
-                if (error.message?.includes('User cancelled')) {
-                    setErrorMessage('Connection cancelled by user');
-                } else if (error.message?.includes('Pera')) {
-                    setErrorMessage('Please install Pera Wallet extension or mobile app to continue');
-                } else {
-                    setErrorMessage(error.message || 'Failed to connect to Pera Wallet');
-                }
-            } finally {
-                setIsConnecting(false);
+            else if (wallet === 'pera') {
+                address = await connectPeraWallet();
+                toast("Pera wallet connected!");
             }
-        } else if (wallet === 'exodus') {
-            setErrorMessage('Exodus wallet will be supported in a future update!');
-            setIsDialogOpen(false);
+            else if (wallet === 'exodus') {
+                toast("Exodus not implemented yet");
+                setIsDialogOpen(false);
+                return;
+            }
+
+            setWalletAddress(address);
+            setAuthStep('login');
+
+        } catch (err: any) {
+            setErrorMessage("Wallet connection failed");
+        } finally {
+            setIsConnecting(false);
+        }
+    };
+
+    // ✅ LOGIN
+    const handleLogin = async () => {
+        try {
+            const res = await axios.post(`${BACKEND}/login`, {
+                address: walletAddress,
+                password
+            });
+
+            // ✅ ONLY on success
+            localStorage.setItem("token", res.data.token);
+            localStorage.setItem("address", walletAddress);
+
+            navigate("/dashboard");
+
+        } catch (err: any) {
+            setAuthStep('signup');
+            setErrorMessage("User not found. Create account.");
+        }
+    };
+
+    // ✅ SIGNUP
+    const handleSignup = async () => {
+        if (password !== confirmPassword) {
+            setErrorMessage("Passwords do not match");
+            return;
+        }
+
+        try {
+            await axios.post(`${BACKEND}/signup`, {
+                address: walletAddress,
+                password
+            });
+
+            toast("Signup successful. Please login.");
+            window.location.reload();
+
+        } catch (err: any) {
+            setErrorMessage("Signup failed");
         }
     };
 
     return (
         <div className="relative h-screen bg-gray-900 overflow-hidden">
 
-            {/* Background DotGrid (non-interactive) */}
+            {/* DotGrid */}
             <div className="absolute inset-0 z-0 pointer-events-none">
                 <DotGrid
                     dotSize={5}
@@ -86,55 +128,95 @@ const Index = () => {
                 />
             </div>
 
-            {/* Centered content */}
+            {/* Center */}
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center">
 
-                {/* Premium Button */}
-                <div className="p-[2px] rounded-full bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-400 shadow-[0_0_40px_rgba(168,85,247,0.6)] hover:shadow-[0_0_70px_rgba(168,85,247,0.9)] transition-shadow duration-300">
+                <div className="p-[2px] rounded-full bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-400 shadow-[0_0_40px_rgba(168,85,247,0.6)]">
                     <button
                         onClick={openWalletConnect}
                         disabled={isConnecting}
                         className={`
-                            group relative flex items-center gap-3
-                            px-16 py-6 rounded-full
-                            text-lg font-semibold text-white
-                            bg-neutral-950
-                            overflow-hidden
-                            transition-all duration-300
-                            ${isConnecting
-                            ? "opacity-50 cursor-not-allowed"
-                            : "hover:gap-5 hover:scale-[1.05] active:scale-95"
-                        }
+                            group px-16 py-6 rounded-full bg-neutral-950 text-white font-semibold flex gap-3 items-center transition
+                            ${isConnecting ? "opacity-50 cursor-not-allowed" : "hover:scale-105"}
                         `}
                     >
-                        <span className="relative z-10">
-                            {isConnecting ? "Connecting..." : "Get Started"}
-                        </span>
-
-                        {!isConnecting && (
-                            <span className="relative z-10 transition-transform duration-300 group-hover:translate-x-1">
-                                →
-                            </span>
-                        )}
+                        {isConnecting ? "Connecting..." : "Get Started →"}
                     </button>
                 </div>
 
-                {/* Error */}
                 {errorMessage && (
-                    <div className="mt-4 p-4 bg-red-900 border border-red-600 text-red-200 rounded-lg max-w-md text-center">
+                    <div className="mt-4 text-red-400 text-center max-w-md">
                         {errorMessage}
                     </div>
                 )}
             </div>
 
-            {/* Wallet Connect */}
+            {/* MODAL */}
             {isDialogOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center">
-                    <WalletDialog
-                        isOpen={isDialogOpen}
-                        onClose={() => setIsDialogOpen(false)}
-                        onWalletSelect={handleWalletSelect}
-                    />
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+
+                    {/* WALLET */}
+                    {authStep === 'wallet' && (
+                        <WalletDialog
+                            isOpen={true}
+                            isConnecting={isConnecting}
+                            onClose={() => setIsDialogOpen(false)}
+                            onWalletSelect={handleWalletSelect}
+                        />
+                    )}
+
+                    {/* LOGIN */}
+                    {authStep === 'login' && (
+                        <div className="bg-neutral-900/90 backdrop-blur-xl border border-white/10 p-8 rounded-2xl w-96">
+                            <h2 className="text-white text-xl mb-4 text-center">Enter Password</h2>
+
+                            <input
+                                type="password"
+                                placeholder="Password"
+                                className="w-full p-3 mb-4 bg-black text-white rounded"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                            />
+
+                            <button
+                                onClick={handleLogin}
+                                className="w-full p-3 bg-violet-600 rounded text-white hover:bg-violet-500 transition"
+                            >
+                                Login
+                            </button>
+                        </div>
+                    )}
+
+                    {/* SIGNUP */}
+                    {authStep === 'signup' && (
+                        <div className="bg-neutral-900/90 backdrop-blur-xl border border-white/10 p-8 rounded-2xl w-96">
+                            <h2 className="text-white text-xl mb-4 text-center">Create Account</h2>
+
+                            <input
+                                type="password"
+                                placeholder="Password"
+                                className="w-full p-3 mb-3 bg-black text-white rounded"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                            />
+
+                            <input
+                                type="password"
+                                placeholder="Confirm Password"
+                                className="w-full p-3 mb-4 bg-black text-white rounded"
+                                value={confirmPassword}
+                                onChange={(e) => setConfirmPassword(e.target.value)}
+                            />
+
+                            <button
+                                onClick={handleSignup}
+                                className="w-full p-3 bg-fuchsia-600 rounded text-white hover:bg-fuchsia-500 transition"
+                            >
+                                Sign Up
+                            </button>
+                        </div>
+                    )}
+
                 </div>
             )}
         </div>

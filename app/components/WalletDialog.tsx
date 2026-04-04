@@ -1,10 +1,16 @@
-interface WalletDialogProps {
+type WalletDialogProps = {
     isOpen: boolean;
+    isConnecting: boolean;
     onClose: () => void;
-    onWalletSelect: (wallet: 'lute' | 'exodus' | 'pera') => void;
-}
+    onWalletSelect: (wallet: 'lute' | 'pera' | 'exodus') => void;
+};
 
-const WalletDialog = ({ isOpen, onClose, onWalletSelect }: WalletDialogProps) => {
+const WalletDialog = ({
+                          isOpen,
+                          isConnecting,
+                          onClose,
+                          onWalletSelect
+                      }: WalletDialogProps) => {
     if (!isOpen) return null;
 
     const wallets = [
@@ -25,19 +31,26 @@ const WalletDialog = ({ isOpen, onClose, onWalletSelect }: WalletDialogProps) =>
                 {wallets.map((wallet) => (
                     <button
                         key={wallet.id}
-                        onClick={() => onWalletSelect(wallet.id)}
-                        className="
-                    w-full p-[2px] rounded-lg
-                    bg-gray-800 hover:scale-[1.02]
-                "
+                        onClick={() => {
+                            if (!isConnecting) onWalletSelect(wallet.id);
+                        }}
+                        disabled={isConnecting}
+                        className={`
+                            w-full p-[2px] rounded-lg
+                            bg-gray-700
+                            transition
+                            ${isConnecting
+                            ? "opacity-50 cursor-not-allowed"
+                            : "hover:scale-[1.02]"
+                        }
+                        `}
                     >
                         <div className="
-                    w-full px-6 py-4 rounded-xl
-                    bg-neutral-950 text-white
-                    font-semibold text-lg
-                    flex justify-center items-center
-                    transition hover:bg-neutral-900
-                ">
+                            w-full px-6 py-4 rounded-lg
+                            bg-neutral-950 text-white
+                            font-semibold text-lg
+                            flex justify-center items-center
+                        ">
                             {wallet.name}
                         </div>
                     </button>
@@ -45,13 +58,15 @@ const WalletDialog = ({ isOpen, onClose, onWalletSelect }: WalletDialogProps) =>
 
                 <button
                     onClick={onClose}
-                    className="
-                w-full px-6 py-4 rounded-xl
-                bg-white/5 text-gray-300
-                border border-white/10
-                font-semibold
-                transition hover:bg-white/10
-            "
+                    disabled={isConnecting}
+                    className={`
+                        w-full px-6 py-4 rounded-xl
+                        bg-white/5 text-gray-300 border border-white/10 font-semibold transition
+                        ${isConnecting
+                        ? "opacity-50 cursor-not-allowed"
+                        : "hover:bg-white/10"
+                    }
+                    `}
                 >
                     Cancel
                 </button>

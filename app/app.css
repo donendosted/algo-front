@@ -142,29 +142,3 @@ body {
     @apply font-sans;
   }
 }
-
-.getstarted {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-}
-
-.getstarted::before {
-    content: "";
-    position: absolute;
-    inset: -50%; /* extra space to avoid clipping during rotation */
-
-    background: radial-gradient(circle, #5227FF, #800134, #271E37);
-
-    animation: rotateGradient 10s linear infinite;
-}
-
-@keyframes rotateGradient {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
-}
