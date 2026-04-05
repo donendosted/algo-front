@@ -142,3 +142,49 @@ body {
     @apply font-sans;
   }
 }
+
+/* Custom toast animations */
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideOutRight {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+/* Toast entrance */
+[data-sonner-toast] {
+  animation: slideInRight 0.3s ease-out;
+}
+
+/* Toast exit */
+[data-sonner-toast][data-removed="true"] {
+  animation: slideOutRight 0.25s ease-in;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toast] {
+    animation: none;
+    transition: opacity 0.2s ease;
+  }
+  
+  [data-sonner-toast][data-removed="true"] {
+    animation: none;
+    opacity: 0;
+  }
+}

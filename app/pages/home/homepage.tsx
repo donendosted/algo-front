@@ -2,16 +2,17 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import axios from 'axios';
 import WalletDialog from '../../components/WalletDialog';
+import LoginDialog from '../../components/LoginDialog';
+import SignupDialog from '../../components/SignupDialog';
 import DotGrid from '../../components/DotGrid';
 import { connectLuteWallet, connectPeraWallet } from '../../utils/walletService';
 import { toast } from "sonner";
 
-const BACKEND = "http://localhost:3000"; // change this
+const BACKEND = "https://algocrefi-backend.onrender.com"; // change this
 
 const Index = () => {
     const navigate = useNavigate();
 
-    const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [authStep, setAuthStep] = useState<'wallet' | 'login' | 'signup' | null>(null);
     const [walletAddress, setWalletAddress] = useState<string>("");
 
@@ -27,11 +28,10 @@ const Index = () => {
         if (token) {
             navigate("/dashboard");
         }
-    }, []);
+    }, [navigate]);
 
     const openWalletConnect = () => {
         setAuthStep('wallet');
-        setIsDialogOpen(true);
         setErrorMessage(null);
         setPassword("");
         setConfirmPassword("");
@@ -47,15 +47,21 @@ const Index = () => {
 
             if (wallet === 'lute') {
                 address = await connectLuteWallet();
-                toast("Lute wallet connected!");
+                toast.success("Lute wallet connected!", {
+                    duration: 3000,
+                });
             }
             else if (wallet === 'pera') {
                 address = await connectPeraWallet();
-                toast("Pera wallet connected!");
+                toast.success("Pera wallet connected!", {
+                    duration: 3000,
+                });
             }
             else if (wallet === 'exodus') {
-                toast("Exodus not implemented yet");
-                setIsDialogOpen(false);
+                toast.info("Exodus wallet support coming soon!", {
+                    duration: 3000,
+                });
+                setAuthStep(null);
                 return;
             }
 
@@ -63,6 +69,7 @@ const Index = () => {
             setAuthStep('login');
 
         } catch (err: any) {
+            toast.error("Wallet connection failed");
             setErrorMessage("Wallet connection failed");
         } finally {
             setIsConnecting(false);
@@ -72,7 +79,7 @@ const Index = () => {
     // ✅ LOGIN
     const handleLogin = async () => {
         try {
-            const res = await axios.post(`${BACKEND}/login`, {
+            const res = await axios.post(`${BACKEND}/api/auth/login`, {
                 address: walletAddress,
                 password
             });
@@ -81,6 +88,7 @@ const Index = () => {
             localStorage.setItem("token", res.data.token);
             localStorage.setItem("address", walletAddress);
 
+            toast.success("Login successful!");
             navigate("/dashboard");
 
         } catch (err: any) {
@@ -97,15 +105,18 @@ const Index = () => {
         }
 
         try {
-            await axios.post(`${BACKEND}/signup`, {
+            await axios.post(`${BACKEND}/api/auth/signup`, {
                 address: walletAddress,
                 password
             });
 
-            toast("Signup successful. Please login.");
+            toast.success("Signup successful! Please login.", {
+                duration: 3000,
+            });
             window.location.reload();
 
         } catch (err: any) {
+            toast.error("Signup failed");
             setErrorMessage("Signup failed");
         }
     };
@@ -151,74 +162,48 @@ const Index = () => {
                 )}
             </div>
 
-            {/* MODAL */}
-            {isDialogOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+            {/* Dialogs - always rendered, controlled by 'open' prop */}
+            <WalletDialog
+                open={authStep === 'wallet'}
+                onOpenChange={(open) => {
+                    if (!open) setAuthStep(null);
+                }}
+                isConnecting={isConnecting}
+                onWalletSelect={handleWalletSelect}
+            />
 
-                    {/* WALLET */}
-                    {authStep === 'wallet' && (
-                        <WalletDialog
-                            isOpen={true}
-                            isConnecting={isConnecting}
-                            onClose={() => setIsDialogOpen(false)}
-                            onWalletSelect={handleWalletSelect}
-                        />
-                    )}
+            <LoginDialog
+                open={authStep === 'login'}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setAuthStep(null);
+                        setPassword("");
+                    }
+                }}
+                walletAddress={walletAddress}
+                password={password}
+                setPassword={setPassword}
+                errorMessage={errorMessage}
+                onLogin={handleLogin}
+            />
 
-                    {/* LOGIN */}
-                    {authStep === 'login' && (
-                        <div className="bg-neutral-900/90 backdrop-blur-xl border border-white/10 p-8 rounded-2xl w-96">
-                            <h2 className="text-white text-xl mb-4 text-center">Enter Password</h2>
-
-                            <input
-                                type="password"
-                                placeholder="Password"
-                                className="w-full p-3 mb-4 bg-black text-white rounded"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                            />
-
-                            <button
-                                onClick={handleLogin}
-                                className="w-full p-3 bg-violet-600 rounded text-white hover:bg-violet-500 transition"
-                            >
-                                Login
-                            </button>
-                        </div>
-                    )}
-
-                    {/* SIGNUP */}
-                    {authStep === 'signup' && (
-                        <div className="bg-neutral-900/90 backdrop-blur-xl border border-white/10 p-8 rounded-2xl w-96">
-                            <h2 className="text-white text-xl mb-4 text-center">Create Account</h2>
-
-                            <input
-                                type="password"
-                                placeholder="Password"
-                                className="w-full p-3 mb-3 bg-black text-white rounded"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                            />
-
-                            <input
-                                type="password"
-                                placeholder="Confirm Password"
-                                className="w-full p-3 mb-4 bg-black text-white rounded"
-                                value={confirmPassword}
-                                onChange={(e) => setConfirmPassword(e.target.value)}
-                            />
-
-                            <button
-                                onClick={handleSignup}
-                                className="w-full p-3 bg-fuchsia-600 rounded text-white hover:bg-fuchsia-500 transition"
-                            >
-                                Sign Up
-                            </button>
-                        </div>
-                    )}
-
-                </div>
-            )}
+            <SignupDialog
+                open={authStep === 'signup'}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setAuthStep(null);
+                        setPassword("");
+                        setConfirmPassword("");
+                    }
+                }}
+                walletAddress={walletAddress}
+                password={password}
+                setPassword={setPassword}
+                confirmPassword={confirmPassword}
+                setConfirmPassword={setConfirmPassword}
+                errorMessage={errorMessage}
+                onSignup={handleSignup}
+            />
         </div>
     );
 };
